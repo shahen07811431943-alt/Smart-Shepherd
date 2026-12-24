@@ -94,8 +94,8 @@ class MainActivity : ComponentActivity() {
 
     private fun loadProfile(token: AccessToken) {
         GraphRequest.newMeRequest(token) { obj, response ->
-            if (response.error != null || obj == null) {
-                status = "تعذر تحميل الملف الشخصي: ${response.error?.errorMessage ?: "لا توجد بيانات"}"
+            if (response?.error != null || obj == null) {
+                status = "تعذر تحميل الملف الشخصي: ${response?.error?.errorMessage ?: "لا توجد بيانات"}"
                 return@newMeRequest
             }
             displayName = obj.optString("name")
@@ -117,23 +117,26 @@ class MainActivity : ComponentActivity() {
             status = "قد تتطلب user_posts موافقة Meta ومراجعة التطبيق. أعد المحاولة بعد منح الصلاحية."
             return
         }
-        GraphRequest(token, "/me/posts", Bundle().apply {
+        val request = GraphRequest.newGraphPathRequest(token, "me/posts", GraphRequest.Callback { response ->
+            val error = response?.error
+            if (error != null) {
+                status = "تعذر تحميل المنشورات: ${error.errorMessage}"
+            } else {
+                val data = response?.jsonObject?.optJSONArray("data")
+                val result = mutableListOf<SocialPost>()
+                if (data != null) for (i in 0 until data.length()) {
+                    val item = data.optJSONObject(i) ?: continue
+                    result += SocialPost(item.optString("id"), item.optString("message").ifBlank { "منشور بدون نص" }, item.optString("permalink_url"), item.optString("full_picture"))
+                }
+                posts = result
+                status = "تم استلام ${result.size} منشوراً من Graph API."
+            }
+        })
+        request.parameters = Bundle().apply {
             putString("fields", "id,message,created_time,permalink_url,full_picture")
             putString("limit", "25")
-        }, com.facebook.HttpMethod.GET) { response ->
-            if (response.error != null) {
-                status = "تعذر تحميل المنشورات: ${response.error?.errorMessage}"
-                return@GraphRequest
-            }
-            val data = response.jsonObject?.optJSONArray("data")
-            val result = mutableListOf<SocialPost>()
-            if (data != null) for (i in 0 until data.length()) {
-                val item = data.optJSONObject(i) ?: continue
-                result += SocialPost(item.optString("id"), item.optString("message").ifBlank { "منشور بدون نص" }, item.optString("permalink_url"), item.optString("full_picture"))
-            }
-            posts = result
-            status = "تم استلام ${result.size} منشوراً من Graph API."
-        }.executeAsync()
+        }
+        request.executeAsync()
     }
 
     private fun open(url: String) { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
