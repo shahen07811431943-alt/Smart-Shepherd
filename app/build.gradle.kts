@@ -7,6 +7,10 @@ plugins {
 android {
     namespace = "com.socialcanvas.app"
     compileSdk = 35
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
     defaultConfig {
         applicationId = "com.socialcanvas.app"
         minSdk = 24
@@ -16,6 +20,7 @@ android {
         resValue("string", "facebook_app_id", providers.gradleProperty("META_APP_ID").orElse("YOUR_META_APP_ID").get())
         resValue("string", "facebook_client_token", providers.gradleProperty("META_CLIENT_TOKEN").orElse("YOUR_META_CLIENT_TOKEN").get())
     }
+    kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
 }
