@@ -85,13 +85,14 @@ class MainActivity : ComponentActivity() {
                         signedIn = false; displayName = ""; email = ""; userId = ""; picture = ""; posts = emptyList()
                         status = "تم تسجيل الخروج."
                     },
-                    onLoadPosts = { requestPosts() },
+                    onLoadPosts = { requestSection("المنشورات") },
                     sectionRecords = sectionRecords,
                     activeSection = activeSection,
                     hasMore = !nextCursor.isNullOrBlank(),
                     onLoadSection = { title -> requestSection(title) },
                     onLoadMore = { loadSection(activeSection, nextCursor) },
                     onOpen = { open("https://www.facebook.com/") },
+                    onRegister = { open("https://www.facebook.com/reg/") },
                     onMessenger = { open("https://www.messenger.com/") },
                     notifications = capturedNotifications,
                     notificationAccess = notificationAccess,
@@ -231,7 +232,7 @@ private fun SocialCanvasScreen(
     signedIn: Boolean, name: String, email: String, id: String, picture: String, status: String,
     posts: List<SocialPost>, sectionRecords: List<JSONObject>, activeSection: MetaGraphData.Section,
     hasMore: Boolean, onLoadSection: (String) -> Unit, onLoadMore: () -> Unit,
-    onLogin: () -> Unit, onLogout: () -> Unit, onLoadPosts: () -> Unit,
+    onLogin: () -> Unit, onLogout: () -> Unit, onLoadPosts: () -> Unit, onRegister: () -> Unit,
     onOpen: () -> Unit, onMessenger: () -> Unit,
     notifications: List<CapturedNotification>, notificationAccess: Boolean,
     onNotificationSettings: () -> Unit, onShare: (String) -> Unit
@@ -277,7 +278,7 @@ private fun SocialCanvasScreen(
                             OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth()) { Text("تسجيل الخروج") }
                         } else {
                             Button(onClick = onLogin, modifier = Modifier.fillMaxWidth()) { Text("تسجيل الدخول عبر Facebook") }
-                            TextButton(onClick = onOpen) { Text("إنشاء حساب جديد من Facebook الرسمي") }
+                            TextButton(onClick = onRegister) { Text("إنشاء حساب جديد من Facebook الرسمي") }
                         }
                     }
                 }

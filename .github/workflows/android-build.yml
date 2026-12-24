@@ -17,6 +17,18 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Prepare stable debug signing key and print Facebook Key Hash
+        shell: bash
+        run: |
+          mkdir -p "$HOME/.android"
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          KEY_HASH="$(keytool -exportcert -alias androiddebugkey -keystore "$HOME/.android/debug.keystore" -storepass android 2>/dev/null | openssl sha1 -binary | openssl base64)"
+          echo "SOCIALCANVAS_FACEBOOK_KEY_HASH=$KEY_HASH"
+          echo "### Facebook Android Key Hash" >> "$GITHUB_STEP_SUMMARY"
+          echo "`$KEY_HASH`" >> "$GITHUB_STEP_SUMMARY"
+          echo "Copy this exact hash into Meta Developers > Facebook Login > Settings > Android Key Hashes." >> "$GITHUB_STEP_SUMMARY"
       - name: Build debug APK
         env:
           META_APP_ID: ${{ secrets.META_APP_ID }}
@@ -25,7 +37,7 @@ jobs:
           if [ -n "$META_APP_ID" ] && [ -n "$META_CLIENT_TOKEN" ]; then
             gradle assembleDebug -PMETA_APP_ID="$META_APP_ID" -PMETA_CLIENT_TOKEN="$META_CLIENT_TOKEN"
           else
-            echo "Meta credentials are not configured; Facebook Login remains unavailable."
+            echo "::warning::Meta credentials are not configured. APK will build, but Facebook Login cannot authenticate."
             gradle assembleDebug
           fi
       - uses: actions/upload-artifact@v4

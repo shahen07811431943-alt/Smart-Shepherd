@@ -21,9 +21,11 @@
 
 1. أنشئ تطبيقاً في [Meta for Developers](https://developers.facebook.com/).
 2. أضف Facebook Login لنظام Android.
-3. سجّل package name: `com.socialcanvas.app` ومفتاح Android Key Hash.
+3. سجّل package name: `com.socialcanvas.app` ومفتاح Android Key Hash. كل تشغيل للـ Workflow يعرض Key Hash المطابق لمفتاح توقيع Debug المستخدم في بناء APK ضمن ملخص التشغيل (Summary). انسخه حرفياً إلى إعدادات Facebook Login > Android Key Hashes في Meta Developers.
 4. أضف GitHub Actions secrets باسم `META_APP_ID` و`META_CLIENT_TOKEN`.
 5. شغّل Workflow باسم **SocialCanvas Android APK** من تبويب Actions أو ادفع تعديلاً إلى فرع `socialcanvas-development`.
+6. بعد نجاح البناء، نزّل `socialcanvas-debug-apk` وثبّت `app-debug.apk`. يجب أن يكون Key Hash المسجل في Meta مطابقاً للذي يظهر في ملخص البناء. أضف حسابك إلى أدوار التطبيق (Admin/Developer/Tester) أثناء الاختبار إذا كانت الصلاحيات في وضع التطوير.
+7. إذا غيّرت مفتاح التوقيع أو بنيت نسخة Release بمفتاح مختلف، احسب وسجّل Key Hash لذلك المفتاح أيضاً.
 
 لا تضع App Secret أو كلمة مرور Facebook أو Access Token داخل المصدر.
 
