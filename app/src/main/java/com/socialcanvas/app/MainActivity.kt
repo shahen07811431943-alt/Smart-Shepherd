@@ -47,6 +47,10 @@ class MainActivity : ComponentActivity() {
     private var picture by mutableStateOf("")
     private var status by mutableStateOf("اربط حساب Facebook لعرض البيانات المتاحة رسمياً.")
     private var posts by mutableStateOf<List<SocialPost>>(emptyList())
+    private var sectionRecords by mutableStateOf<List<JSONObject>>(emptyList())
+    private var activeSection by mutableStateOf(MetaGraphData.Section.POSTS)
+    private var nextCursor by mutableStateOf<String?>(null)
+    private var pendingSection by mutableStateOf<MetaGraphData.Section?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -55,6 +59,7 @@ class MainActivity : ComponentActivity() {
                 signedIn = true
                 status = "تم تسجيل الدخول. جارٍ تحميل الملف الشخصي..."
                 loadProfile(result.accessToken)
+                pendingSection?.let { section -> pendingSection = null; loadSection(section) }
             }
             override fun onCancel() { status = "أُلغيت عملية تسجيل الدخول." }
             override fun onError(error: FacebookException) { status = "فشل تسجيل الدخول: ${error.localizedMessage}" }
@@ -74,6 +79,11 @@ class MainActivity : ComponentActivity() {
                         status = "تم تسجيل الخروج."
                     },
                     onLoadPosts = { requestPosts() },
+                    sectionRecords = sectionRecords,
+                    activeSection = activeSection,
+                    hasMore = !nextCursor.isNullOrBlank(),
+                    onLoadSection = { title -> requestSection(title) },
+                    onLoadMore = { loadSection(activeSection, nextCursor) },
                     onOpen = { open("https://www.facebook.com/") },
                     onMessenger = { open("https://www.messenger.com/") },
                     onShare = { share(it) }
@@ -106,6 +116,46 @@ class MainActivity : ComponentActivity() {
         }.apply {
             parameters = Bundle().apply { putString("fields", "id,name,email,picture.type(large)") }
             executeAsync()
+        }
+    }
+
+    private fun requestSection(title: String) {
+        val section = when (title) {
+            "المنشورات" -> MetaGraphData.Section.POSTS
+            "الصور" -> MetaGraphData.Section.PHOTOS
+            "الفيديوهات" -> MetaGraphData.Section.VIDEOS
+            else -> MetaGraphData.Section.FRIENDS
+        }
+        val token = AccessToken.getCurrentAccessToken()
+        if (token == null) { status = "سجّل الدخول أولاً."; return }
+        activeSection = section
+        sectionRecords = emptyList()
+        nextCursor = null
+        if (!token.permissions.contains(section.permission)) {
+            pendingSection = section
+            status = "نطلب إذن ${section.permission} من Meta. قد يتطلب موافقة ومراجعة التطبيق."
+            LoginManager.getInstance().logInWithReadPermissions(this, listOf(section.permission))
+            return
+        }
+        loadSection(section)
+    }
+
+    private fun loadSection(section: MetaGraphData.Section, after: String? = null) {
+        val token = AccessToken.getCurrentAccessToken()
+        if (token == null) { status = "انتهت جلسة Facebook؛ سجّل الدخول مجدداً."; return }
+        status = "جارٍ تحميل ${section.title} من Meta Graph API..."
+        MetaGraphData.load(token, section, after) { page ->
+            runOnUiThread {
+                if (page.error != null) {
+                    status = "تعذر تحميل ${section.title}: ${page.error}"
+                    nextCursor = null
+                } else {
+                    sectionRecords = if (after.isNullOrBlank()) page.items else sectionRecords + page.items
+                    nextCursor = page.nextCursor
+                    val total = page.total?.let { " من أصل $it" }.orEmpty()
+                    status = "وصلت ${sectionRecords.size}$total من ${section.title} من Meta."
+                }
+            }
         }
     }
 
@@ -157,7 +207,9 @@ private data class SocialPost(val id: String, val text: String, val url: String,
 @Composable
 private fun SocialCanvasScreen(
     signedIn: Boolean, name: String, email: String, id: String, picture: String, status: String,
-    posts: List<SocialPost>, onLogin: () -> Unit, onLogout: () -> Unit, onLoadPosts: () -> Unit,
+    posts: List<SocialPost>, sectionRecords: List<JSONObject>, activeSection: MetaGraphData.Section,
+    hasMore: Boolean, onLoadSection: (String) -> Unit, onLoadMore: () -> Unit,
+    onLogin: () -> Unit, onLogout: () -> Unit, onLoadPosts: () -> Unit,
     onOpen: () -> Unit, onMessenger: () -> Unit, onShare: (String) -> Unit
 ) {
     var tab by remember { mutableStateOf("الرئيسية") }
@@ -175,7 +227,7 @@ private fun SocialCanvasScreen(
                     IconButton(onClick = onOpen) { Icon(Icons.Default.OpenInNew, "Facebook") }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    listOf("الرئيسية", "الملف الشخصي", "الرسائل", "الإعدادات").forEach {
+                    listOf("الرئيسية", "المنشورات", "الصور", "الفيديوهات", "الأصدقاء", "الملف الشخصي", "الرسائل", "الإعدادات").forEach {
                         Text(it, Modifier.clickable { tab = it }.padding(10.dp), color = if (tab == it) Accent else Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
@@ -207,6 +259,48 @@ private fun SocialCanvasScreen(
                 }
             }
             when (tab) {
+                "المنشورات", "الصور", "الفيديوهات", "الأصدقاء" -> {
+                    item {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(tab, Modifier.weight(1f), color = Ink, fontWeight = FontWeight.Bold)
+                            TextButton(onClick = { onLoadSection(tab) }, enabled = signedIn) { Text("تحميل من Meta") }
+                        }
+                        Text(
+                            when (tab) {
+                                "الأصدقاء" -> "تنبيه: Meta لا تعيد كل الأصدقاء؛ يظهر فقط ما تسمح به صلاحية user_friends."
+                                "الصور" -> "صور الحساب التي تسمح Meta بإرجاعها بعد منح user_photos."
+                                "الفيديوهات" -> "فيديوهات الحساب التي تسمح Meta بإرجاعها بعد منح user_videos."
+                                else -> "منشورات الحساب التي تسمح Meta بإرجاعها بعد منح user_posts."
+                            },
+                            color = Muted, fontSize = 11.sp
+                        )
+                    }
+                    if (sectionRecords.isEmpty()) item {
+                        InfoCard("لا توجد بيانات محمّلة", "اضغط «تحميل من Meta». إذا لم تمنح Meta الصلاحية أو رفضت التطبيق فسيظهر سبب الخطأ، ولن تُعرض بيانات تجريبية.")
+                    }
+                    items(sectionRecords, key = { it.optString("id") + "_" + it.hashCode() }) { record ->
+                        val title = record.optString("name").ifBlank {
+                            record.optString("message").ifBlank { record.optString("title").ifBlank { "عنصر من حسابك" } }
+                        }
+                        val details = buildString {
+                            listOf("created_time", "description", "permalink_url", "link").forEach { key ->
+                                val value = record.optString(key)
+                                if (value.isNotBlank() && value != "null") append("$key: $value\\n")
+                            }
+                            val idValue = record.optString("id")
+                            if (idValue.isNotBlank()) append("ID: $idValue")
+                        }
+                        Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(title, color = Ink, fontWeight = FontWeight.SemiBold)
+                                Text(details.ifBlank { "استجابة حقيقية من Graph API." }, color = Muted, fontSize = 11.sp)
+                            }
+                        }
+                    }
+                    if (hasMore) item {
+                        OutlinedButton(onClick = onLoadMore, modifier = Modifier.fillMaxWidth()) { Text("تحميل المزيد") }
+                    }
+                }
                 "الرئيسية" -> {
                     item {
                         Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
