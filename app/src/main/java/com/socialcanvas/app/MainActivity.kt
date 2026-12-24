@@ -19,6 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -158,6 +159,7 @@ private fun SocialCanvasScreen(
 ) {
     var tab by remember { mutableStateOf("الرئيسية") }
     var draft by remember { mutableStateOf("") }
+    val context = LocalContext.current
     Scaffold(
         containerColor = Canvas,
         topBar = {
@@ -225,7 +227,7 @@ private fun SocialCanvasScreen(
                             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(post.text, color = Ink)
                                 if (post.image.isNotBlank()) AsyncImage(post.image, "صورة المنشور", Modifier.fillMaxWidth().heightIn(max = 260.dp))
-                                if (post.url.isNotBlank()) TextButton(onClick = { }) { Text("رابط المنشور: ${post.url}") }
+                                if (post.url.isNotBlank()) TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(post.url))) } }) { Text("فتح المنشور في Facebook") }
                             }
                         }
                     }
