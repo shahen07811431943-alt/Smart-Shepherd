@@ -1,32 +1,47 @@
 # SocialCanvas Android
 
-> مشروع تطبيق Android مستقل لإدارة تجربة Facebook الشخصية عبر واجهة عربية أصلية، مع استخدام Facebook Login وMeta Graph API الرسميين فقط.
+تطبيق Android مستقل بواجهة عربية أصلية مبنية باستخدام Kotlin وJetpack Compose، مع تسجيل الدخول عبر Facebook Android SDK واستخدام Meta Graph API للبيانات التي تسمح بها الصلاحيات.
 
-## حالة هذا الفرع
+## الموجود في هذا الفرع
 
-هذا الفرع مخصص حصراً لتطوير SocialCanvas ولا يغيّر ملفات الفرع الأصلي `main`.
+- تطبيق Android أصلي، وليس WebView.
+- واجهة عربية للأقسام الرئيسية والملف الشخصي والرسائل والإعدادات.
+- Facebook Login / Logout.
+- جلب الاسم والمعرّف والصورة والبريد إذا أعادته Meta ووافق المستخدم.
+- طلب قراءة منشورات الحساب عبر `user_posts` عند طلب المستخدم، ثم عرض النتائج المتاحة.
+- فتح روابط المنشورات في Facebook.
+- مشاركة النص عبر Android Sharesheet، مع اختيار المستخدم للتطبيق المستهدف.
+- روابط لفتح Facebook وMessenger الرسميين.
+- Workflow لبناء Debug APK على GitHub Actions.
+- ملف سياسة خصوصية أولي في `PRIVACY.md`.
 
-- اسم الفرع: `socialcanvas-development`
-- المستودع الحاضن: `Smart-Shepherd`
-- التطبيق: `com.socialcanvas.app`
-- المنصة: Android / Kotlin / Jetpack Compose
-- التكامل المخطط: Facebook Android SDK وMeta Graph API
-- البناء: GitHub Actions Debug APK
+## إعداد تسجيل الدخول الحقيقي
 
-## حدود التكامل الرسمية
+1. أنشئ تطبيقاً في [Meta for Developers](https://developers.facebook.com/).
+2. أضف Facebook Login لنظام Android.
+3. سجّل package name: `com.socialcanvas.app` ومفتاح Android Key Hash.
+4. أضف GitHub Actions secrets باسم `META_APP_ID` و`META_CLIENT_TOKEN`.
+5. شغّل Workflow باسم **SocialCanvas Android APK** من تبويب Actions أو ادفع تعديلاً إلى فرع `socialcanvas-development`.
 
-تسجيل الدخول لا يمنح وصولاً كاملاً إلى حساب Facebook الشخصي. الوصول إلى المنشورات أو بيانات أخرى يتوقف على الصلاحيات ومراجعة Meta وخصوصية الحساب. لا توفر واجهات Meta العامة وصولاً شاملاً إلى رسائل Messenger الشخصية أو القصص أو كل إشعارات الحساب، ولا تسمح بالنشر الصامت على الملف الشخصي الشخصي. يجب فتح التطبيق الرسمي للوظائف غير المتاحة.
+لا تضع App Secret أو كلمة مرور Facebook أو Access Token داخل المصدر.
 
-## إعداد Meta
+## قيود Meta المهمة
 
-قبل اختبار تسجيل الدخول الحقيقي، أنشئ تطبيقاً في Meta for Developers، وأضف Facebook Login لنظام Android، وسجّل الحزمة `com.socialcanvas.app` ومفتاح Android Key Hash. أضف GitHub Actions secrets باسم `META_APP_ID` و`META_CLIENT_TOKEN`. لا تضع App Secret أو كلمة مرور Facebook أو access token في ملفات المصدر.
+- لا توجد واجهة عامة تسمح لتطبيق طرف ثالث بقراءة كل رسائل Messenger الشخصية.
+- لا توجد واجهة عامة تتيح النشر الصامت على الملف الشخصي الشخصي.
+- `user_friends` لا يعيد قائمة الأصدقاء الكاملة؛ فقط الأصدقاء الذين يستخدمون التطبيق نفسه ووافقوا.
+- القصص والخلاصة والإشعارات الشخصية ليست متاحة كلها عبر Graph API.
+- صلاحيات مثل `user_posts` قد تتطلب App Review وموافقة Meta. تسجيل الدخول وحده لا يضمن الوصول إليها.
+- الوظائف غير المتاحة تُفتح في تطبيقات Meta الرسمية بدلاً من عرض بيانات وهمية.
 
-## متطلبات البناء
+## البناء
 
-- JDK 17
-- Gradle 8.9
-- Android SDK / compileSdk 35
+يتطلب JDK 17 وGradle 8.9 وAndroid SDK / compileSdk 35. الناتج المتوقع من البناء الناجح:
 
-## ملاحظة صريحة
+`app/build/outputs/apk/debug/app-debug.apk`
 
-هذا الفرع بدأ الآن كمساحة عمل منفصلة. لم يُرفع إليه بعد كامل مصدر التطبيق، ولم يُبنَ APK أو يُختبر على جهاز. لا تعتبر التطبيق جاهزاً للتثبيت حتى يكتمل رفع الملفات وينجح GitHub Actions ويُختبر APK فعلياً.
+## حالة التسليم
+
+المصدر الأساسي وملفات Gradle وManifest وWorkflow موجودة في هذا الفرع. لم أعتبر التطبيق مكتملاً أو APK جاهزاً قبل نجاح GitHub Actions والتحقق من تثبيته وتشغيله على جهاز Android فعلي. كما أن إعداد Meta App ID وClient Token وKey Hash مطلوب لاختبار تسجيل الدخول الحقيقي.
+
+هذا المشروع ليس بديلاً كاملاً لتطبيق Facebook الرسمي، بسبب حدود واجهات Meta للحسابات الشخصية.
