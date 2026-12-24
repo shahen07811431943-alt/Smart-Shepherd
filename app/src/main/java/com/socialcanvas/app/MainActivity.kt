@@ -3,6 +3,7 @@ package com.socialcanvas.app
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -32,6 +33,7 @@ import com.facebook.FacebookCallback
 import com.facebook.FacebookException
 import com.facebook.GraphRequest
 import com.facebook.login.LoginManager
+import com.facebook.login.LoginBehavior
 import com.facebook.login.LoginResult
 import org.json.JSONObject
 
@@ -53,6 +55,8 @@ class MainActivity : ComponentActivity() {
     private var activeSection by mutableStateOf(MetaGraphData.Section.POSTS)
     private var nextCursor by mutableStateOf<String?>(null)
     private var pendingSection by mutableStateOf<MetaGraphData.Section?>(null)
+    private var capturedNotifications by mutableStateOf<List<CapturedNotification>>(emptyList())
+    private var notificationAccess by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -66,6 +70,7 @@ class MainActivity : ComponentActivity() {
             override fun onCancel() { status = "أُلغيت عملية تسجيل الدخول." }
             override fun onError(error: FacebookException) { status = "فشل تسجيل الدخول: ${error.localizedMessage}" }
         })
+        refreshCapturedNotifications()
         AccessToken.getCurrentAccessToken()?.let {
             signedIn = true
             loadProfile(it)
@@ -88,10 +93,24 @@ class MainActivity : ComponentActivity() {
                     onLoadMore = { loadSection(activeSection, nextCursor) },
                     onOpen = { open("https://www.facebook.com/") },
                     onMessenger = { open("https://www.messenger.com/") },
+                    notifications = capturedNotifications,
+                    notificationAccess = notificationAccess,
+                    onNotificationSettings = { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
                     onShare = { share(it) }
                 )
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshCapturedNotifications()
+    }
+
+    private fun refreshCapturedNotifications() {
+        val enabled = Settings.Secure.getString(contentResolver, "enabled_notification_listeners").orEmpty()
+        notificationAccess = enabled.contains(packageName)
+        capturedNotifications = NotificationCaptureStore.read(this)
     }
 
     private fun login() {
@@ -101,6 +120,7 @@ class MainActivity : ComponentActivity() {
             status = "أضف META_APP_ID وMETA_CLIENT_TOKEN إلى GitHub Secrets أولاً."
             return
         }
+        LoginManager.getInstance().setLoginBehavior(LoginBehavior.NATIVE_WITH_FALLBACK)
         LoginManager.getInstance().logInWithReadPermissions(this, listOf("public_profile", "email"))
     }
 
@@ -212,7 +232,9 @@ private fun SocialCanvasScreen(
     posts: List<SocialPost>, sectionRecords: List<JSONObject>, activeSection: MetaGraphData.Section,
     hasMore: Boolean, onLoadSection: (String) -> Unit, onLoadMore: () -> Unit,
     onLogin: () -> Unit, onLogout: () -> Unit, onLoadPosts: () -> Unit,
-    onOpen: () -> Unit, onMessenger: () -> Unit, onShare: (String) -> Unit
+    onOpen: () -> Unit, onMessenger: () -> Unit,
+    notifications: List<CapturedNotification>, notificationAccess: Boolean,
+    onNotificationSettings: () -> Unit, onShare: (String) -> Unit
 ) {
     var tab by remember { mutableStateOf("الرئيسية") }
     var draft by remember { mutableStateOf("") }
@@ -229,7 +251,7 @@ private fun SocialCanvasScreen(
                     IconButton(onClick = onOpen) { Icon(Icons.Default.OpenInNew, "Facebook") }
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.Start) {
-                    listOf("الرئيسية", "المنشورات", "الصور", "الفيديوهات", "الأصدقاء", "الملف الشخصي", "الرسائل", "الإعدادات").forEach {
+                    listOf("الرئيسية", "المنشورات", "الصور", "الفيديوهات", "الأصدقاء", "الإشعارات", "الملف الشخصي", "الرسائل", "الإعدادات").forEach {
                         Text(it, Modifier.clickable { tab = it }.padding(10.dp), color = if (tab == it) Accent else Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
@@ -330,6 +352,27 @@ private fun SocialCanvasScreen(
                                 Text(post.text, color = Ink)
                                 if (post.image.isNotBlank()) AsyncImage(post.image, "صورة المنشور", Modifier.fillMaxWidth().heightIn(max = 260.dp))
                                 if (post.url.isNotBlank()) TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(post.url))) } }) { Text("فتح المنشور في Facebook") }
+                            }
+                        }
+                    }
+                }
+                "الإشعارات" -> {
+                    item {
+                        InfoCard(
+                            "إشعارات Facebook على الهاتف",
+                            if (notificationAccess) "تم منح SocialCanvas إذن قراءة الإشعارات التي يعرضها Android من تطبيقي Facebook وMessenger. تُحفظ العناوين والنصوص محلياً على الجهاز." else "لإظهار إشعارات Facebook وMessenger هنا، فعّل إذن الوصول إلى الإشعارات من إعدادات Android. هذا الإذن اختياري ويمكن إلغاؤه في أي وقت.",
+                            if (notificationAccess) "تحديث الإشعارات" else "فتح إعدادات إذن الإشعارات",
+                            onNotificationSettings
+                        )
+                    }
+                    if (notifications.isEmpty()) item { InfoCard("لا توجد إشعارات محفوظة", "ستظهر هنا الإشعارات التي يسمح Android للتطبيق بقراءتها بعد تفعيل الإذن.") }
+                    items(notifications, key = { it.key }) { notice ->
+                        Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text(notice.source, color = Accent, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                Text(notice.title, color = Ink, fontWeight = FontWeight.SemiBold)
+                                if (notice.text.isNotBlank()) Text(notice.text, color = Muted, fontSize = 12.sp)
+                                Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(notice.whenMillis)), color = Muted, fontSize = 10.sp)
                             }
                         }
                     }
