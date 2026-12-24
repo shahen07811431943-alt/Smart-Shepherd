@@ -59,7 +59,7 @@ internal object MetaGraphData {
             }
         }
         val paging = root.optJSONObject("paging")
-        val cursors = paging?.optJSONObject("cursors)
+        val cursors = paging?.optJSONObject("cursors")
         val next = cursors?.optString("after")?.takeIf { it.isNotBlank() && it != "null" }
         val summary = root.optJSONObject("summary")
         val total = if (summary?.has("total_count") == true) summary.optInt("total_count") else null
