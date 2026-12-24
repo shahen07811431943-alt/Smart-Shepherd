@@ -40,9 +40,9 @@ internal object MetaGraphData {
             putString("limit", "25")
             if (!after.isNullOrBlank()) putString("after", after)
         }
-        val request = GraphRequest.newGraphPathRequest(token, section.edge) { response ->
+        val request = GraphRequest.newGraphPathRequest(token, section.edge, GraphRequest.Callback { response ->
             callback(parse(response))
-        }
+        })
         request.parameters = params
         request.executeAsync()
     }
